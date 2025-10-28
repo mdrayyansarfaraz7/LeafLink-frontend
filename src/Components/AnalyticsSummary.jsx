@@ -1,19 +1,29 @@
-import React, { useState, useEffect } from 'react';
-import apiClient from '../api/apiClient.js'; // Corrected relative path
+import React, { useState, useEffect } from "react";
+import apiClient from "../api/apiClient.js";
 
-// Re-usable loading/error components
+// --- Loading Spinner ---
 const LoadingSpinner = () => (
-// ... (code is unchanged)
   <div className="flex items-center justify-center h-24">
     <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent border-solid rounded-full animate-spin"></div>
   </div>
 );
 
+// --- Error Display ---
 const ErrorDisplay = ({ error }) => (
-// ... (code is unchanged)
   <div className="p-3 bg-red-100 border border-red-400 text-red-700 rounded-md">
     <p className="font-bold">Analytics Error</p>
-    <p className="text-sm">{error.message || 'Could not load analytics.'}</p>
+    <p className="text-sm">{error.message || "Could not load analytics."}</p>
+  </div>
+);
+
+// --- Stat Card ---
+const StatCard = ({ title, value, subtitle }) => (
+  <div className="p-6 bg-white border border-gray-200 rounded-2xl shadow-sm hover:shadow-md transition-all duration-200">
+    <p className="text-sm font-medium text-gray-500 uppercase tracking-wide mb-1">
+      {title}
+    </p>
+    <p className="text-3xl font-semibold text-gray-900">{value}</p>
+    {subtitle && <p className="text-xs text-gray-500 mt-1">{subtitle}</p>}
   </div>
 );
 
@@ -21,59 +31,57 @@ function AnalyticsSummary() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [stats, setStats] = useState({
-// ... (code is unchanged)
     revenue: 0,
+    profit: 0,
     itemsSold: 0,
-    topItem: 'N/A',
+    monthName: "N/A",
   });
 
   useEffect(() => {
     async function fetchAnalytics() {
-// ... (code is unchanged)
       try {
         setLoading(true);
 
-        const revenuePromise = apiClient.get('/api/analytics/monthly-revenue');
-        const itemsSoldPromise = apiClient.get('/api/analytics/monthly-items-sold');
-        const topItemPromise = apiClient.get('/api/analytics/top-selling-items');
+        // Call all 3 routes simultaneously
+        const [revenueRes, profitRes, itemsSoldRes] = await Promise.all([
+          apiClient.get("/api/analytics/monthly-revenue"),
+          apiClient.get("/api/analytics/monthly-profit-loss"),
+          apiClient.get("/api/analytics/monthly-items-sold"),
+        ]);
 
-        const [revenueResponse, itemsSoldResponse, topItemResponse] =
-          await Promise.all([
-// ... (code is unchanged)
-            revenuePromise,
-            itemsSoldPromise,
-            topItemPromise,
-          ]);
+        console.log("Revenue Data:", revenueRes.data);
+        console.log("Profit Data:", profitRes.data);
+        console.log("Items Sold Data:", itemsSoldRes.data);
 
-        // --- THIS IS THE FIX ---
-        // Your backend sends `[]` for no data. We must handle this.
-        // My previous code (e.g., revenueResponse.data.revenue) was WRONG.
+        // Extract and handle fallback safely
+        const revenueData = revenueRes.data;
+        const profitData = profitRes.data[0];
+        const itemsData = itemsSoldRes.data;
 
-        // Fix for Revenue:
-        // Check if the array is empty. If not, get the value from the first element.
-        // I am GUESSING the property name is `totalRevenue`.
-        const revenueData = revenueResponse.data;
-        const revenue = (revenueData.length > 0) ? revenueData[0].totalRevenue : 0;
+        const revenue =
+          Array.isArray(revenueData) && revenueData.length > 0
+            ? revenueData[0].totalRevenue
+            : revenueData.totalRevenue || 0;
 
-        // Fix for Items Sold:
-        // I am GUESSING the property name is `totalItems`.
-        const itemsSoldData = itemsSoldResponse.data;
-        const itemsSold = (itemsSoldData.length > 0) ? itemsSoldData[0].totalItems : 0;
+        const profit = profitData?.totalProfit || 0;
+        console.log("Calculated Profit:", profit);
+        const itemsSold =
+          itemsData?.totalQuantitySold ||
+          (Array.isArray(itemsData) && itemsData.length > 0
+            ? itemsData[0].totalQuantitySold
+            : 0);
 
-        // Fix for Top Item:
-        // I am GUESSING the property name is `name` or `itemName`.
-        const topItemData = topItemResponse.data;
-        const topItem = (topItemData.length > 0) ? topItemData[0].name : 'N/A';
-        // ---------------------
+        const month = profitData?.month || new Date().getMonth() + 1;
+        const year = profitData?.year || new Date().getFullYear();
+        const monthName = new Date(year, month - 1).toLocaleString("default", {
+          month: "long",
+        });
 
-        setStats({ revenue, itemsSold, topItem });
-
+        setStats({ revenue, profit, itemsSold, monthName });
       } catch (err) {
-// ... (code is unchanged)
-        console.error('Analytics fetch failed:', err);
+        console.error("Analytics fetch failed:", err);
         setError(err);
       } finally {
-// ... (code is unchanged)
         setLoading(false);
       }
     }
@@ -82,40 +90,35 @@ function AnalyticsSummary() {
   }, []);
 
   return (
-    // ... The JSX for this component is UNCHANGED ...
-    <div className="mt-6">
-      <h3 className="text-xl font-semibold text-gray-700 mb-4">
-        Nursery Analytics
+    <div className="mt-8">
+      <h3 className="text-2xl font-semibold text-gray-800 mb-6">
+        {stats.monthName} Analytics Overview
       </h3>
 
       {loading && <LoadingSpinner />}
       {error && <ErrorDisplay error={error} />}
 
       {!loading && !error && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <StatCard
             title="Monthly Revenue"
-            value={`$${stats.revenue.toFixed(2)}`}
+            value={`$${stats.revenue.toLocaleString()}`}
+            subtitle={`Revenue for ${stats.monthName}`}
           />
-          <StatCard title="Monthly Items Sold" value={stats.itemsSold} />
-          <StatCard title="Top Selling Item" value={stats.topItem} />
+          <StatCard
+            title="Total Profit"
+            value={`$${stats.profit.toLocaleString()}`}
+            subtitle="Net profit this month"
+          />
+          <StatCard
+            title="Items Sold"
+            value={stats.itemsSold.toLocaleString()}
+            subtitle="Total units sold this month"
+          />
         </div>
       )}
     </div>
   );
 }
 
-// ... StatCard component is UNCHANGED ...
-const StatCard = ({ title, value }) => (
-  <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg shadow-sm">
-    <h4 className="text-sm font-medium text-gray-500 uppercase tracking-wider">
-      {title}
-    </h4>
-    <p className="text-3xl font-bold text-gray-900 mt-2">
-      {value}
-    </p>
-  </div>
-);
-
 export default AnalyticsSummary;
-

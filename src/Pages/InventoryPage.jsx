@@ -24,18 +24,18 @@ const CATEGORIES = ['Plant', 'Seed', 'Tool', 'Fertilizer', 'Container', 'Other']
 function InventoryPage() {
   const user = useAuthStore((state) => state.user);
 
-  // --- 1. Fetching Logic ---
-  // The correct URL is /api/items/nursery/:nurseryId
-  const itemsApiUrl = user ? `/api/items/nursery/${user.nursery}` : null;
+// --- 1. Fetching Logic ---
+const itemsApiUrl = user ? `/api/nurseries/${user.nursery}` : null;
 
-  const {
-    data: inventoryData,
-    loading: itemsLoading,
-    error: itemsError,
-    refetch: refetchItems, // IMPORTANT: We need this to refresh the list!
-  } = useFetch(itemsApiUrl);
+const {
+  data: nurseryData,
+  loading: itemsLoading,
+  error: itemsError,
+  refetch: refetchItems,
+} = useFetch(itemsApiUrl);
 
-  const items = inventoryData?.items || [];
+// Adjust according to your API shape
+const items = nurseryData?.items || [];
 
   // --- 2. New Item Form State (UPDATED: Added itemCode) ---
   const [newItem, setNewItem] = useState({
@@ -78,7 +78,7 @@ const handleAddItem = async (e) => {
   console.log("🔹 [DEBUG] Extracted nursery ID:", currentUserId);
 
   if (!currentUserId) {
-    console.error("❌ [DEBUG] Nursery ID missing from user state!");
+    console.error("[DEBUG] Nursery ID missing from user state!");
     setFormState({
       loading: false,
       error: "User session invalid or missing nursery ID. Please re-login.",
@@ -115,7 +115,7 @@ const handleAddItem = async (e) => {
   // --- Build FormData ---
   const formData = new FormData();
 
-  formData.append("nursery", currentUserId);
+  formData.append("nurseryId", currentUserId);
   formData.append("name", newItem.name);
   formData.append("itemCode", newItem.itemCode);
   formData.append("category", newItem.category);
@@ -330,11 +330,12 @@ const handleAddItem = async (e) => {
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
                     {/* --- 4. Display the items --- */}
+                    {console.log("📝 [DEBUG] Rendering items:", items)}
                     {items.map((item) => (
                       <tr key={item._id}>
                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                          {item.photoUrl ? (
-                            <img src={item.photoUrl} alt={item.name} className="h-10 w-10 object-cover rounded" />
+                          {item.imageUrl ? (
+                            <img src={item.imageUrl} alt={item.name} className="h-10 w-10 object-cover rounded" />
                           ) : (
                             'N/A'
                           )}
